@@ -1,0 +1,19 @@
+feetech_ros2_driver
+
+Copyright (c) 2024, Jafar Uruç
+Licensed under the BSD 3-Clause License; see LICENSE.
+The upstream LICENSE and attribution are retained unaltered.
+
+Source: https://github.com/ros-physical-ai/feetech_ros2_driver
+Maintained fork: https://github.com/PickNikRobotics/feetech_ros2_driver
+
+This fork is based on upstream commit e424839f (0.2.2).
+
+PickNik Inc. modifications (2026): commit aa9745ce makes torque follow the
+hardware lifecycle: off at configure, on at activate, and off at deactivate;
+joints without command interfaces stay limp. Servo status bytes are counted so
+a fault-flagged acknowledgement is not a successful write. Torque writes are
+acknowledged per servo and retried. At startup, EEPROM settings are read first
+and written only when different, with a 100 ms reply timeout for the write.
+Existing author attributions in the source files and Git history are retained.
+This notice does not change the license or claim physical qualification.
