@@ -17,6 +17,8 @@
 #include <hardware_interface/version.h>
 #endif
 
+#include "feetech_ros2_driver/joint_config.hpp"
+
 namespace feetech_ros2_driver {
 
 using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn;
@@ -42,7 +44,7 @@ class FeetechHardwareInterface : public hardware_interface::SystemInterface {
   CallbackReturn on_deactivate(const rclcpp_lifecycle::State& previous_state) override;
 
  private:
-  // PickNik addition: TORQUE_ENABLE on/off for `ids` in one sync write.
+  // PickNik addition: TORQUE_ENABLE on/off for `ids`, one acknowledged write per servo.
   CallbackReturn set_torque(const std::vector<uint8_t>& ids, bool enable, std::string_view caller);
 
   std::unique_ptr<feetech_driver::CommunicationProtocol> communication_protocol_;
@@ -53,6 +55,12 @@ class FeetechHardwareInterface : public hardware_interface::SystemInterface {
   std::vector<uint8_t> previous_hw_positions_;
 
   std::vector<uint8_t> joint_ids_;
-  std::vector<int> joint_offsets_;
+  std::vector<int> joint_speeds_raw_;
+  std::vector<int> joint_accelerations_raw_;
+
+  CallbackReturn init_transport_();
+  CallbackReturn load_yaml_config_and_warn_(JointIdConfigMap& out_yaml);
+  CallbackReturn configure_joints_(const JointIdConfigMap& yaml_by_id);
+  CallbackReturn validate_model_series_();
 };
 }  // namespace feetech_ros2_driver

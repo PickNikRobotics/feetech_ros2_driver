@@ -7,13 +7,18 @@ The upstream LICENSE and attribution are retained unaltered.
 Source: https://github.com/ros-physical-ai/feetech_ros2_driver
 Maintained fork: https://github.com/PickNikRobotics/feetech_ros2_driver
 
-This fork is based on upstream commit e424839f (0.2.2).
+This fork is based on upstream commit 34ceab68 (0.2.2 plus later main
+changes), merged into the fork's earlier base e424839f (0.2.2).
 
-PickNik Inc. modifications (2026): commit aa9745ce makes torque follow the
-hardware lifecycle: off at configure, on at activate, and off at deactivate;
-joints without command interfaces stay limp. Servo status bytes are counted so
-a fault-flagged acknowledgement is not a successful write. Torque writes are
-acknowledged per servo and retried. At startup, EEPROM settings are read first
-and written only when different, with a 100 ms reply timeout for the write.
+PickNik Inc. modifications (2026): commit aa9745ce, carried forward onto the
+new base by the merge of upstream 34ceab68, makes torque follow the hardware
+lifecycle: off at configure, on at activate, and off at deactivate; joints
+without command interfaces stay limp. Servo status bytes are counted so a
+fault-flagged acknowledgement is not a successful write. Torque writes are
+acknowledged per servo and retried; a fault-flagged acknowledgement of a
+torque-off write still counts as done. At startup, EEPROM settings are read
+first and written only when different, with a 100 ms reply timeout for the
+write. The gain parameters also accept the fork's earlier spellings
+p_cofficient, i_cofficient and d_cofficient.
 Existing author attributions in the source files and Git history are retained.
 This notice does not change the license or claim physical qualification.
