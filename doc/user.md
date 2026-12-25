@@ -19,6 +19,7 @@ Make sure to look at [Memory table](https://docs.google.com/spreadsheets/d/1GVs7
 * `p_coefficient` (optional): Proportional coefficient of the PID controller. Example: `<param name="p_coefficient">8</param>`.
 * `i_coefficient` (optional): Integral coefficient of the PID controller. Example: `<param name="i_coefficient">0</param>`.
 * `d_coefficient` (optional): Derivative coefficient of the PID controller. Example: `<param name="d_coefficient">32</param>`.
+  * The earlier spellings `p_cofficient`, `i_cofficient` and `d_cofficient` are still accepted, with a warning. If both spellings are set for a joint, the `*_coefficient` value is used.
 * `homing_offset` (optional): Signed offset written to the servo's EEPROM. The servo firmware applies `Present_Position = Actual_Position - Homing_Offset`, so setting `homing_offset = actual_position - 2048` makes the servo report 2048 (center) at your desired physical center. If migrating from the old `offset` parameter: `homing_offset = old_offset - 2048` (since the old offset was effectively the actual position at center).
 * `range_min` (optional): Minimum angle limit (raw ticks, after homing offset is applied).
 * `range_max` (optional): Maximum angle limit (raw ticks, after homing offset is applied).
