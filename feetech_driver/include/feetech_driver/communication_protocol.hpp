@@ -43,7 +43,7 @@ class CommunicationProtocol {
   explicit CommunicationProtocol(std::unique_ptr<SerialPort> /*serial_port*/);
 
   // See SerialPort::set_timeout - an EEPROM write's reply needs a longer
-  // window than the 10 ms default; restore it after.
+  // window than the 5 ms default; restore it after.
   void set_reply_timeout(const std::chrono::milliseconds timeout) { serial_port_->set_timeout(timeout); }
   [[nodiscard]] std::chrono::milliseconds reply_timeout() const { return serial_port_->timeout(); }
 
@@ -111,9 +111,9 @@ class CommunicationProtocol {
     buffer.resize(ids.size());
     for (size_t i = 0; i < ids.size(); ++i) {
       buffer[i][0] = acceleration[i];
-      to_sts(&buffer[i][1], &buffer[i][2], encode_signed_value(position[i]));
+      to_sts(&buffer[i][1], &buffer[i][2], encode_sign_magnitude(position[i], SMS_STS_SIGN_BIT_POSITION));
       to_sts(&buffer[i][3], &buffer[i][4], 0);  // Time
-      to_sts(&buffer[i][5], &buffer[i][6], speed[i]);
+      to_sts(&buffer[i][5], &buffer[i][6], encode_sign_magnitude(speed[i], SMS_STS_SIGN_BIT_VELOCITY));
     }
     return sync_write(ids, SMS_STS_ACC, buffer);
   }
@@ -121,9 +121,9 @@ class CommunicationProtocol {
   Result reg_write_position(const uint8_t id, const int position, const int speed, const int acceleration) {
     std::array<uint8_t, 7> buffer{};
     buffer[0] = acceleration;
-    to_sts(&buffer[1], &buffer[2], encode_signed_value(position));
+    to_sts(&buffer[1], &buffer[2], encode_sign_magnitude(position, SMS_STS_SIGN_BIT_POSITION));
     to_sts(&buffer[3], &buffer[4], 0);  // Time
-    to_sts(&buffer[5], &buffer[6], encode_signed_value(speed));
+    to_sts(&buffer[5], &buffer[6], encode_sign_magnitude(speed, SMS_STS_SIGN_BIT_VELOCITY));
     return reg_write(id, SMS_STS_ACC, buffer);
   }
 
@@ -133,6 +133,11 @@ class CommunicationProtocol {
       return read_response(id);
     });
   }
+
+  /// Disable torque and unlock EPROM
+  Result disable_torque(uint8_t id);
+  /// Enable torque and lock EPROM
+  Result enable_torque(uint8_t id);
 
   StatusResult set_torque(uint8_t id, bool enable);
   Result calbration_offset(uint8_t id);
@@ -249,8 +254,9 @@ class CommunicationProtocol {
   /// @param parameters Additional control information that needs to be supplemented
   template <std::size_t N>
   Result write(const uint8_t id, const uint8_t memory_address, const std::array<uint8_t, N>& parameters) {
-    return write_with_retry(id, memory_address, parameters, kInstructionWrite)
-        .map_error([](auto&& error) { return std::move(error.message); });
+    return write_with_retry(id, memory_address, parameters, kInstructionWrite).map_error([](auto&& error) {
+      return std::move(error.message);
+    });
   }
 
  private:
@@ -282,8 +288,7 @@ class CommunicationProtocol {
         last_error = ServoReplyError{.message = write_result.error()};
       } else if (auto status = read_response_status(id); status) {
         if (attempt > 1) {
-          spdlog::warn(
-              "CommunicationProtocol::write [id={}] succeeded on attempt {}/{}", id, attempt, kMaxAttempts);
+          spdlog::warn("CommunicationProtocol::write [id={}] succeeded on attempt {}/{}", id, attempt, kMaxAttempts);
         }
         return status;
       } else {

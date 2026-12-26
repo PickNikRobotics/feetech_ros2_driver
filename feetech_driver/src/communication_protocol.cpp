@@ -47,17 +47,17 @@ StatusResult CommunicationProtocol::read_response_status(const uint8_t id) {
   }
   const auto checksum = ~(buffer[0] + buffer[1] + buffer[2]);
   if (static_cast<std::byte>(checksum) != static_cast<std::byte>(buffer[3])) {
-    return tl::make_unexpected(ServoReplyError{.message = fmt::format(
-        "CommunicationProtocol::read_response [calculated_checksum={} != checksum={}]", checksum, buffer[3])});
+    return tl::make_unexpected(ServoReplyError{
+        .message = fmt::format(
+            "CommunicationProtocol::read_response [calculated_checksum={} != checksum={}]", checksum, buffer[3])});
   }
   // buffer[2] is the servo's working-status byte (voltage, temperature,
   // current, overload flags). Upstream ignored it, so a servo that
   // acknowledged a write while reporting a fault still counted as success.
   if (buffer[2] != 0) {
-    return tl::make_unexpected(
-        ServoReplyError{.message = fmt::format("CommunicationProtocol::read_response [id={} working status=0x{:02x}]",
-                                               id, buffer[2]),
-                        .is_fault = true});
+    return tl::make_unexpected(ServoReplyError{
+        .message = fmt::format("CommunicationProtocol::read_response [id={} working status=0x{:02x}]", id, buffer[2]),
+        .is_fault = true});
   }
   return {};
 }
@@ -107,27 +107,41 @@ Result CommunicationProtocol::ping(int id) {
 Result CommunicationProtocol::write_position(const uint8_t id, int position, int speed, const int acceleration) {
   std::array<uint8_t, 7> buffer{};
   buffer[0] = acceleration;
-  to_sts(&buffer[1], &buffer[2], encode_signed_value(position));
+  to_sts(&buffer[1], &buffer[2], encode_sign_magnitude(position, SMS_STS_SIGN_BIT_POSITION));
   to_sts(&buffer[3], &buffer[4], 0);
-  to_sts(&buffer[5], &buffer[6], encode_signed_value(speed));
+  to_sts(&buffer[5], &buffer[6], encode_sign_magnitude(speed, SMS_STS_SIGN_BIT_VELOCITY));
   return write(id, SMS_STS_ACC, buffer);
 }
 
 Expected<int> CommunicationProtocol::read_position(const uint8_t id) {
   return read_word(id, SMS_STS_PRESENT_POSITION_L).and_then([](auto position) -> Expected<int> {
-    return encode_signed_value(position);
+    return decode_sign_magnitude(position, SMS_STS_SIGN_BIT_POSITION);
   });
 }
 
 Expected<int> CommunicationProtocol::read_speed(const uint8_t id) {
   return read_word(id, SMS_STS_PRESENT_SPEED_L).and_then([](auto speed) -> Expected<int> {
-    return encode_signed_value(speed);
+    return decode_sign_magnitude(speed, SMS_STS_SIGN_BIT_VELOCITY);
+  });
+}
+
+Result CommunicationProtocol::enable_torque(const uint8_t id) {
+  return set_torque(id, true).map_error([](auto&& error) { return std::move(error.message); }).and_then([&] {
+    return lock_eprom(id);
+  });
+}
+
+Result CommunicationProtocol::disable_torque(const uint8_t id) {
+  return set_torque(id, false).map_error([](auto&& error) { return std::move(error.message); }).and_then([&] {
+    return unlock_eprom(id);
   });
 }
 
 StatusResult CommunicationProtocol::set_torque(const uint8_t id, const bool enable) {
-  return write_with_retry(
-      id, SMS_STS_TORQUE_ENABLE, std::experimental::make_array(static_cast<uint8_t>(enable ? 1 : 0)), kInstructionWrite);
+  return write_with_retry(id,
+                          SMS_STS_TORQUE_ENABLE,
+                          std::experimental::make_array(static_cast<uint8_t>(enable ? 1 : 0)),
+                          kInstructionWrite);
 }
 
 Result CommunicationProtocol::calbration_offset(const uint8_t id) {
